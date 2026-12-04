@@ -1,0 +1,352 @@
+/* =====================================================================
+ * style.css — 누리아파트 베란다 태양광 시뮬레이터 (Step 8)
+ * 좌측 72% 지도 / 우측 28% 패널, 900px 이하에서는 패널이 지도 아래로.
+ * ===================================================================== */
+
+:root {
+  --bg: #f3f5f8;
+  --surface: #ffffff;
+  --border: #dde2ea;
+  --text: #1c2430;
+  --text-2: #556072;
+  --accent: #d9480f;          /* 태양광 주황 — 강조 */
+  --accent-soft: #fff1e8;
+  --good: #2b8a3e;
+  --good-soft: #e8f5ec;
+  --bad: #c92a2a;
+  --bad-soft: #fdecec;
+  --warn-soft: #fff6d6;
+  --warn-text: #7a5a00;
+  /* 일사량 색 (app.js의 COLOR_STOPS와 같은 값) */
+  --irr-low: #2c6fbb;
+  --irr-mid: #f5d23c;
+  --irr-high: #d7301f;
+  --radius: 12px;
+  --header-h: 64px;
+  --footer-h: 52px;
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }   /* .badge 등 display 지정이 hidden 속성을 덮지 않게 */
+
+html, body {
+  margin: 0;
+  height: 100%;
+  background: var(--bg);
+  color: var(--text);
+  font-family: "Pretendard", "Pretendard Variable", -apple-system, BlinkMacSystemFont,
+    "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", "Segoe UI", sans-serif;
+  font-size: 16px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ---------- 머리말·꼬리말 ---------- */
+.site-header {
+  height: var(--header-h);
+  padding: 10px 20px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+}
+.site-header h1 { margin: 0; font-size: 19px; font-weight: 700; letter-spacing: -0.01em; }
+.site-header .subtitle { margin: 0; font-size: 14px; color: var(--text-2); }
+
+.site-footer {
+  min-height: var(--footer-h);
+  padding: 8px 20px;
+  font-size: 13px;
+  color: var(--text-2);
+  background: var(--surface);
+  border-top: 1px solid var(--border);
+}
+.site-footer p { margin: 0; }
+
+/* ---------- 레이아웃 ---------- */
+.layout {
+  display: flex;
+  height: calc(100vh - var(--header-h) - var(--footer-h));
+  min-height: 480px;
+}
+.map-wrap {
+  position: relative;
+  flex: 0 0 72%;
+  min-width: 0;
+}
+#cesiumContainer { position: absolute; inset: 0; }
+
+.panel {
+  flex: 0 0 28%;
+  min-width: 0;
+  overflow-y: auto;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  border-left: 1px solid var(--border);
+}
+
+/* ---------- 지도 위 도구막대·범례 ---------- */
+.map-toolbar {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  display: flex;
+  gap: 10px;
+  align-items: stretch;
+  flex-wrap: wrap;
+  max-width: calc(100% - 80px);
+  z-index: 2;
+  pointer-events: none;
+}
+.map-toolbar > * { pointer-events: auto; }
+
+.bldg-select,
+.legend {
+  background: rgba(255, 255, 255, 0.94);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  box-shadow: 0 2px 8px rgba(20, 30, 50, 0.15);
+  padding: 8px 12px;
+}
+.bldg-select { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--text-2); }
+.bldg-select select {
+  font: inherit;
+  font-size: 16px;
+  color: var(--text);
+  padding: 5px 8px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: #fff;
+  min-width: 120px;
+  cursor: pointer;
+}
+
+.legend { min-width: 260px; }
+.legend-title { font-size: 13px; font-weight: 600; }
+.legend-title #legendMount { color: var(--accent); }
+.legend-unit { font-weight: 400; color: var(--text-2); margin-left: 4px; }
+.legend-bar {
+  height: 12px;
+  margin: 6px 0 3px;
+  border-radius: 6px;
+  background: linear-gradient(to right, var(--irr-low), var(--irr-mid), var(--irr-high));
+}
+.legend-ticks, .legend-words {
+  display: flex;
+  justify-content: space-between;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.legend-words { color: var(--text-2); font-size: 12px; }
+
+.basemap-note {
+  position: absolute;
+  right: 12px;
+  bottom: 34px;
+  z-index: 2;
+  font-size: 12px;
+  background: rgba(255, 255, 255, 0.92);
+  border-radius: 6px;
+  padding: 3px 8px;
+  color: var(--text-2);
+}
+
+.loading {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 3;
+  background: rgba(255, 255, 255, 0.95);
+  border-radius: 10px;
+  padding: 10px 18px;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.2);
+}
+
+.error-box {
+  position: absolute;
+  top: 90px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(560px, calc(100% - 24px));
+  z-index: 4;
+  background: var(--bad-soft);
+  color: #7d1414;
+  border: 2px solid var(--bad);
+  border-radius: 10px;
+  padding: 12px 16px;
+  font-size: 15px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
+}
+.error-box h3 { margin: 0 0 6px; font-size: 16px; color: var(--bad); }
+.error-box p { margin: 4px 0; }
+.error-box code {
+  background: rgba(255, 255, 255, 0.7);
+  padding: 1px 5px;
+  border-radius: 4px;
+  font-size: 14px;
+  word-break: break-all;
+}
+
+/* Cesium 크레딧(© OpenStreetMap contributors 등)이 잘 보이도록 */
+.cesium-widget-credits { font-size: 12px; }
+.cesium-widget-credits a { color: #fff; text-shadow: 0 0 3px #000; }
+
+/* ---------- 카드 ---------- */
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 14px 16px;
+}
+.card h2 { margin: 0 0 10px; font-size: 17px; }
+
+.field { margin: 0 0 14px; padding: 0; border: 0; }
+.field:last-child { margin-bottom: 0; }
+.field legend, .range-label { font-size: 14px; font-weight: 600; color: var(--text-2); margin-bottom: 6px; padding: 0; }
+.range-label { display: flex; justify-content: space-between; align-items: baseline; }
+.range-label output { font-size: 16px; color: var(--text); font-variant-numeric: tabular-nums; }
+.range-ends { display: flex; justify-content: space-between; font-size: 12px; color: var(--text-2); }
+
+input[type="range"] { width: 100%; accent-color: var(--accent); cursor: pointer; }
+
+/* 세그먼트 버튼(라디오) */
+.segmented { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.segmented label { position: relative; cursor: pointer; }
+.segmented input { position: absolute; opacity: 0; pointer-events: none; }
+.segmented span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  min-height: 42px;
+  padding: 6px 8px;
+  font-size: 14px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: #fafbfc;
+  transition: background 0.15s, border-color 0.15s;
+}
+.segmented input:checked + span {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: #8a2c05;
+  font-weight: 600;
+}
+.segmented input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.badge {
+  display: inline-block;
+  margin: 8px 0 0;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.badge-warn { background: var(--warn-soft); color: var(--warn-text); border: 1px solid #f0d77a; }
+
+/* 처음 안내 */
+.empty-state { text-align: center; padding: 26px 16px; }
+.empty-state p { margin: 4px 0; }
+.empty-state strong { font-size: 18px; }
+.empty-icon { font-size: 34px; color: var(--accent); line-height: 1; margin-bottom: 6px; }
+.muted { color: var(--text-2); font-size: 14px; }
+
+/* 세대 정보 */
+.unit-info {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px 12px;
+  margin: 0;
+}
+.unit-info div { min-width: 0; }
+.unit-info .wide { grid-column: 1 / -1; background: var(--accent-soft); border-radius: 8px; padding: 6px 10px; }
+.unit-info dt { font-size: 13px; color: var(--text-2); }
+.unit-info dt small { font-size: 11px; }
+.unit-info dd { margin: 0; font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.unit-info .wide dd { font-size: 20px; color: #8a2c05; }
+
+/* KPI */
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(128px, 1fr)); gap: 8px; }
+.kpi {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 8px 10px;
+  background: #fafbfc;
+  min-width: 0;
+}
+.kpi-label { font-size: 13px; color: var(--text-2); }
+.kpi-value { font-size: 19px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.kpi-value small { font-size: 13px; font-weight: 500; color: var(--text-2); margin-left: 3px; }
+.kpi-main { grid-column: 1 / -1; background: var(--accent-soft); border-color: #f5b48f; }
+.kpi-main .kpi-value { font-size: 28px; color: #8a2c05; }
+.kpi-main .kpi-value.is-bad { color: var(--bad); }
+
+/* 손익분기 막대 */
+.breakeven { margin-top: 14px; }
+.breakeven-head { display: flex; justify-content: space-between; align-items: center; font-size: 14px; font-weight: 600; color: var(--text-2); }
+.verdict { font-size: 13px; padding: 2px 9px; border-radius: 999px; font-weight: 600; }
+.verdict.good { background: var(--good-soft); color: var(--good); }
+.verdict.bad { background: var(--bad-soft); color: var(--bad); }
+
+.be-track {
+  position: relative;
+  height: 18px;
+  margin: 22px 0 6px;
+  background: #e9edf2;
+  border-radius: 4px;
+}
+.be-fill {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 0;
+  border-radius: 4px;
+  transition: width 0.25s, background 0.25s;
+}
+.be-fill.good { background: var(--good); }
+.be-fill.bad { background: var(--bad); }
+.be-marker {
+  position: absolute;
+  top: -6px;
+  bottom: -6px;
+  width: 0;
+  border-left: 2px dashed var(--text);
+  transition: left 0.25s;
+}
+.be-marker span {
+  position: absolute;
+  bottom: 100%;
+  left: 0;
+  transform: translateX(-50%);
+  font-size: 12px;
+  white-space: nowrap;
+  color: var(--text);
+}
+.be-marker.is-none { display: none; }
+.be-legend { display: flex; gap: 12px; flex-wrap: wrap; font-size: 13px; font-variant-numeric: tabular-nums; }
+
+/* 차트 */
+.chart-box { margin-top: 16px; }
+.chart-title { font-size: 14px; font-weight: 600; color: var(--text-2); margin-bottom: 4px; }
+.chart-holder { position: relative; height: 190px; }
+
+.small-stats { margin: 10px 0 0; font-size: 13px; color: var(--text-2); }
+.small-stats b { color: var(--text); font-variant-numeric: tabular-nums; }
+
+/* ---------- 좁은 화면 (900px 이하): 패널을 지도 아래로 ---------- */
+@media (max-width: 900px) {
+  :root { --header-h: auto; }
+  .site-header { height: auto; }
+  .layout { flex-direction: column; height: auto; min-height: 0; }
+  .map-wrap { flex: none; height: 62vh; min-height: 360px; }
+  .panel { flex: none; border-left: 0; border-top: 1px solid var(--border); overflow: visible; }
+  .legend { min-width: 0; flex: 1 1 200px; }
+  .map-toolbar { max-width: calc(100% - 64px); top: 8px; left: 8px; gap: 6px; }   /* 오른쪽 위 홈 버튼 자리 비움 */
+  .bldg-select, .legend { padding: 6px 9px; }
+  .legend-title .legend-unit { display: block; margin-left: 0; }
+}

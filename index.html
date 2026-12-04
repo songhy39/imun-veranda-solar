@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- 주의: Cesium ion 토큰의 Allowed URLs가 referer 헤더를 쓰므로 referrer meta를 넣지 않는다 (가이드 3-2) -->
+  <title>누리아파트 세대별 베란다 태양광 시뮬레이터</title>
+
+  <!-- 라이브러리 (버전 고정, 가이드 1-4 규칙 3) -->
+  <link rel="stylesheet" href="https://cesium.com/downloads/cesiumjs/releases/1.147/Build/Cesium/Widgets/widgets.css">
+  <link rel="stylesheet" href="style.css">
+  <script src="https://cesium.com/downloads/cesiumjs/releases/1.147/Build/Cesium/Cesium.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.5.1/dist/chart.umd.min.js"></script>
+</head>
+<body>
+  <header class="site-header">
+    <h1>누리아파트 세대별 베란다 태양광 시뮬레이터</h1>
+    <p class="subtitle">대전 누리아파트 16개 동 · 1,728세대 · 세대를 클릭하면 우리 집 발전량과 회수 기간을 계산합니다</p>
+  </header>
+
+  <main class="layout">
+    <!-- 좌측: 3D 지도 -->
+    <section class="map-wrap" aria-label="3D 지도">
+      <div id="cesiumContainer"></div>
+
+      <div class="map-toolbar">
+        <label class="bldg-select">
+          <span>동 이동</span>
+          <select id="bldgSelect" aria-label="동 번호 선택">
+            <option value="" disabled selected hidden>동 선택</option>
+          </select>
+        </label>
+
+        <div class="legend" aria-label="일사량 범례">
+          <div class="legend-title">
+            연간 유효 일사량 <span id="legendMount">벽부형 90°</span>
+            <span class="legend-unit">kWh/m²/년</span>
+          </div>
+          <div class="legend-bar" aria-hidden="true"></div>
+          <div class="legend-ticks">
+            <span id="legendMin">–</span>
+            <span id="legendMid">–</span>
+            <span id="legendMax">–</span>
+          </div>
+          <div class="legend-words" aria-hidden="true">
+            <span>낮음</span><span>보통</span><span>높음</span>
+          </div>
+        </div>
+      </div>
+
+      <div id="basemapNote" class="basemap-note" hidden></div>
+      <div id="loading" class="loading">데이터를 불러오는 중…</div>
+      <div id="errorBox" class="error-box" role="alert" hidden></div>
+    </section>
+
+    <!-- 우측: 컨트롤·결과 패널 -->
+    <aside id="controlPanel" class="panel" aria-label="설정과 결과">
+      <!-- 설치 조건 -->
+      <section class="card">
+        <h2>설치 조건</h2>
+
+        <fieldset class="field">
+          <legend>설치 방식</legend>
+          <div class="segmented">
+            <label><input type="radio" name="mount" value="90" checked><span>벽부형 90° (기본)</span></label>
+            <label><input type="radio" name="mount" value="65"><span>난간 거치형 65° (참고)</span></label>
+          </div>
+          <p id="mountBadge" class="badge badge-warn" hidden>참고용 추정치 · 90° 음영·천공률을 그대로 쓴 값</p>
+        </fieldset>
+
+        <div class="field">
+          <label for="capacity" class="range-label">
+            <span>패널 용량</span><output id="capacityOut" for="capacity">400 W</output>
+          </label>
+          <input type="range" id="capacity" min="300" max="1000" step="50" value="400">
+          <div class="range-ends"><span>300W</span><span>1,000W</span></div>
+        </div>
+
+        <div class="field">
+          <label for="usage" class="range-label">
+            <span>월평균 전기사용량</span><output id="usageOut" for="usage">400 kWh</output>
+          </label>
+          <input type="range" id="usage" min="150" max="800" step="10" value="400">
+          <div class="range-ends"><span>150kWh</span><span>800kWh</span></div>
+        </div>
+
+        <fieldset class="field">
+          <legend>전기 요금제</legend>
+          <div class="segmented">
+            <label><input type="radio" name="voltage" value="high" checked><span>주택용 고압 (기본)</span></label>
+            <label><input type="radio" name="voltage" value="low"><span>주택용 저압</span></label>
+          </div>
+        </fieldset>
+
+        <fieldset class="field">
+          <legend>보조금</legend>
+          <div class="segmented">
+            <label><input type="radio" name="subsidy" value="yes" checked><span>지자체 보조금 적용</span></label>
+            <label><input type="radio" name="subsidy" value="no"><span>전액 자부담</span></label>
+          </div>
+        </fieldset>
+      </section>
+
+      <!-- 처음 안내 -->
+      <section id="emptyState" class="card empty-state">
+        <div class="empty-icon" aria-hidden="true">☀</div>
+        <p><strong>세대를 클릭하세요</strong></p>
+        <p class="muted">지도에서 점 하나가 베란다 한 곳입니다. 색이 빨갈수록 햇빛을 많이 받습니다.</p>
+      </section>
+
+      <!-- 선택된 세대 -->
+      <div id="results" hidden>
+        <section class="card">
+          <h2 id="unitTitle">세대 정보</h2>
+          <dl class="unit-info">
+            <div><dt>동</dt><dd id="uBldg">–</dd></div>
+            <div><dt>층</dt><dd id="uFloor">–</dd></div>
+            <div><dt>라인</dt><dd id="uLine">–</dd></div>
+            <div><dt>방위각</dt><dd id="uAzimuth">–</dd></div>
+            <div><dt>연간 일조시간 <small>(맑은 날 기준)</small></dt><dd id="uSunHrs">–</dd></div>
+            <div><dt>동지 일조시간 <small>(맑은 날 기준)</small></dt><dd id="uSunWinter">–</dd></div>
+            <div><dt>천공률</dt><dd id="uSvf">–</dd></div>
+            <div class="wide"><dt>연간 유효 일사량 <small id="uIrrMount">(90°)</small></dt><dd id="uIrr">–</dd></div>
+          </dl>
+        </section>
+
+        <section class="card" aria-live="polite">
+          <h2>경제성 결과</h2>
+          <div class="kpis">
+            <div class="kpi">
+              <div class="kpi-label">연간 예상 발전량</div>
+              <div class="kpi-value"><span id="kGen">–</span><small>kWh</small></div>
+            </div>
+            <div class="kpi">
+              <div class="kpi-label">월평균 절감액</div>
+              <div class="kpi-value"><span id="kSave">–</span><small>원</small></div>
+            </div>
+            <div class="kpi">
+              <div class="kpi-label">자부담 설치비</div>
+              <div class="kpi-value"><span id="kCost">–</span><small>원</small></div>
+            </div>
+            <div class="kpi kpi-main">
+              <div class="kpi-label">예상 회수 기간</div>
+              <div class="kpi-value" id="kPayback">–</div>
+            </div>
+          </div>
+
+          <div class="breakeven">
+            <div class="breakeven-head">
+              <span>손익분기 일사량 비교</span>
+              <span id="beVerdict" class="verdict">–</span>
+            </div>
+            <div class="be-track" id="beTrack">
+              <div class="be-fill" id="beFill"></div>
+              <div class="be-marker" id="beMarker"><span id="beMarkerLabel"></span></div>
+            </div>
+            <div class="be-legend">
+              <span>우리 집 <b id="beOurs">–</b></span>
+              <span>손익분기 <b id="beValue">–</b></span>
+              <span class="muted">kWh/m²/년</span>
+            </div>
+          </div>
+
+          <div class="chart-box">
+            <div class="chart-title">월별 예상 발전량 (kWh)</div>
+            <div class="chart-holder"><canvas id="genChart" aria-label="1~12월 예상 발전량 막대 그래프" role="img"></canvas></div>
+          </div>
+
+          <p class="small-stats">
+            15년 순이익 <b id="sProfit">–</b> · CO₂ 감축량 <b id="sCo2">–</b> kg/년
+          </p>
+        </section>
+      </div>
+    </aside>
+  </main>
+
+  <footer class="site-footer">
+    <p>분석 방법: Braun(2019), Liu 외(2025), Lee 외(2025) · 기상: KIER 대전 표준기상년(측정 TMY) · 일사량은 연간 유효 일사량(kWh/m²/년)</p>
+    <p>요금·설치비·보조금은 실습 기본값이며 실제와 다를 수 있음</p>
+  </footer>
+
+  <script src="calculator.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
