@@ -8,7 +8,7 @@
  * ===================================================================== */
 
 // Cesium ion 토큰 — 직접 넣으세요 (가이드 3-1). 비워 두면 OpenStreetMap 지도로 표시됩니다.
-const CESIUM_ION_TOKEN = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJub25jZSI6InEzZkxtQTN3UzVERWt6cloiLCJqdGkiOiI0Yzk3Yjk1NS01MzY1LTQ3N2QtYmExMy04N2ZhZmZmMzNiMjQiLCJpZCI6NTQyOTIyLCJzdWIiOiJzb25naGF5dW4iLCJpc3MiOiJodHRwczovL2FwaS5jZXNpdW0uY29tIiwiYXVkIjoic29sYXIgcHJvamVjdCIsImlhdCI6MTc5NjM5MTE3MX0.0FBlNwrMT9XUZ8_yEogFcTj_0gAy8ubMh6NNygHpriY';
+const CESIUM_ION_TOKEN = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJub25jZSI6IlZUMjZxRUlZSlJuNTRqNHEiLCJqdGkiOiI0Yzk3Yjk1NS01MzY1LTQ3N2QtYmExMy04N2ZhZmZmMzNiMjQiLCJpZCI6NTQyOTIyLCJzdWIiOiJzb25naGF5dW4iLCJpc3MiOiJodHRwczovL2FwaS5jZXNpdW0uY29tIiwiYXVkIjoic29sYXIgcHJvamVjdCIsImlhdCI6MTc5NjM5ODY2NH0.NOfOjTUgmZwueGHPWkVYzMhPVS0mvUVSTa78TjlkR8A';
 
 const DATA_PATHS = {
   units: 'data/imun_solar.geojson',
