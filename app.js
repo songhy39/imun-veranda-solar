@@ -8,7 +8,7 @@
  * ===================================================================== */
 
 // Cesium ion 토큰 — 직접 넣으세요 (가이드 3-1). 비워 두면 OpenStreetMap 지도로 표시됩니다.
-const CESIUM_ION_TOKEN = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJub25jZSI6IlZUMjZxRUlZSlJuNTRqNHEiLCJqdGkiOiI0Yzk3Yjk1NS01MzY1LTQ3N2QtYmExMy04N2ZhZmZmMzNiMjQiLCJpZCI6NTQyOTIyLCJzdWIiOiJzb25naGF5dW4iLCJpc3MiOiJodHRwczovL2FwaS5jZXNpdW0uY29tIiwiYXVkIjoic29sYXIgcHJvamVjdCIsImlhdCI6MTc5NjM5ODY2NH0.NOfOjTUgmZwueGHPWkVYzMhPVS0mvUVSTa78TjlkR8A';
+const CESIUM_ION_TOKEN = 'YOUR_TOKEN_HERE';
 
 const DATA_PATHS = {
   units: 'data/imun_solar.geojson',
@@ -19,9 +19,51 @@ const DATA_PATHS = {
 // 일사량 색: 파랑(0) → 노랑(0.5) → 빨강(1). style.css 의 --irr-low/mid/high 와 같은 값.
 const COLOR_STOPS = ['#2c6fbb', '#f5d23c', '#d7301f'];
 
-const POINT_STYLE = {
-  normal: { pixelSize: 9, outlineWidth: 1, outlineColor: '#000000' },
-  selected: { pixelSize: 16, outlineWidth: 3, outlineColor: '#ffffff' },
+// =====================================================================
+// 화면 모양 설정 — 숫자만 바꿔서 조절하세요. (값·계산·데이터에는 영향 없음)
+// =====================================================================
+const VISUAL = {
+  // ---- 선명도·화질 ----
+  useBrowserRecommendedResolution: false, // false = 화면 실제 픽셀 밀도로 그림(고해상도 화면에서 선명). 느리면 true
+  resolutionScale: 1.0,       // 1.0 기본. 더 선명하게 1.25~1.5 (GPU 부담↑), 느린 노트북은 0.75
+  maxPixelRatio: 2,           // 4K 화면 등에서 너무 무거워지지 않게 실제 배율 상한 (devicePixelRatio × resolutionScale)
+  maximumScreenSpaceError: 1, // 지도 타일 상세도. 기본 2, 작을수록 선명(타일을 더 많이 받음)
+  fxaa: true,                 // 가장자리 계단 현상 완화 (후처리)
+  msaaSamples: 4,             // 다중 샘플 안티에일리어싱. 1 = 끔, 4 권장, 8은 무거움 (WebGL2 필요)
+  tileCacheSize: 300,         // 받아 둔 지도 타일을 더 오래 보관 → 시점 이동 때 흐린 타일이 덜 보임 (기본 100)
+  preloadSiblings: true,      // 옆 타일을 미리 받아 둠 → 회전·이동할 때 흐림 감소
+
+  // ---- 배경 지도 색 (1.0 = 원본) ----
+  satellite: { brightness: 0.7, saturation: 0.75, contrast: 1.05, gamma: 1.0 }, // 위성사진: 어둡고 덜 진하게 → 점 색이 돋보임
+  osm:       { brightness: 1.0, saturation: 1.0,  contrast: 1.0,  gamma: 1.0 }, // 토큰 없을 때 쓰는 OpenStreetMap
+
+  // ---- 세대 점 ----
+  point: {
+    pixelSize: 6,             // 기본 크기(px)
+    outlineWidth: 0.75,       // 검은 테두리 두께(px)
+    outlineColor: '#000000',
+    outlineAlpha: 0.85,
+  },
+  selectedPoint: {
+    pixelSize: 12,
+    outlineWidth: 2,
+    outlineColor: '#ffffff',
+    outlineAlpha: 1.0,
+  },
+  // 거리별 크기 배율: near m 안에서는 nearScale배, far m 밖에서는 farScale배, 사이는 부드럽게
+  // (6px 기준: 150m 이내 ≈ 10px, 단지 전체 조감도 ≈ 7px, 1.5km 밖 ≈ 4px)
+  pointScaleByDistance: { near: 150, nearScale: 1.7, far: 1500, farScale: 0.7 },
+
+  // ---- 대상 16개 동 건물 ----
+  building: {
+    color: '#c3ceda',         // 연한 회청색
+    alpha: 0.5,
+    outlineColor: '#8794a3',  // 연한 회청색 외곽선
+    outlineAlpha: 0.45,
+    outlineWidth: 1,          // WebGL 대부분에서 1px만 지원
+  },
+  // ---- 주변 건물 (클릭 대상 아님) ----
+  surrounding: { color: '#9aa3ad', alpha: 0.2, outlineColor: '#9aa3ad', outlineAlpha: 0.35 },
 };
 
 const MONTH_LABELS = ['1월', '2월', '3월', '4월', '5월', '6월', '7월', '8월', '9월', '10월', '11월', '12월'];
@@ -101,7 +143,34 @@ function createOsmLayer() {
       '<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>',
       true),
   });
-  return new Cesium.ImageryLayer(provider);
+  return applyImageryLook(new Cesium.ImageryLayer(provider), VISUAL.osm);
+}
+
+// 배경 지도 밝기·채도 등 (VISUAL.satellite / VISUAL.osm)
+function applyImageryLook(layer, look) {
+  layer.brightness = look.brightness;
+  layer.saturation = look.saturation;
+  layer.contrast = look.contrast;
+  layer.gamma = look.gamma;
+  return layer;
+}
+
+const cssColor = (hex, alpha) => Cesium.Color.fromCssColorString(hex).withAlpha(alpha);
+
+// 선명도·화질 (VISUAL 상단 설정)
+function applyQuality() {
+  const scene = viewer.scene;
+  viewer.useBrowserRecommendedResolution = VISUAL.useBrowserRecommendedResolution;
+  // 실제 배율 = devicePixelRatio × resolutionScale (useBrowserRecommendedResolution=false 일 때). 상한을 둔다.
+  const dpr = VISUAL.useBrowserRecommendedResolution ? 1 : (window.devicePixelRatio || 1);
+  viewer.resolutionScale = Math.min(VISUAL.resolutionScale, VISUAL.maxPixelRatio / dpr);
+
+  scene.globe.maximumScreenSpaceError = VISUAL.maximumScreenSpaceError;
+  scene.globe.tileCacheSize = VISUAL.tileCacheSize;
+  scene.globe.preloadSiblings = VISUAL.preloadSiblings;
+  scene.postProcessStages.fxaa.enabled = VISUAL.fxaa;
+  if (scene.msaaSupported) scene.msaaSamples = VISUAL.msaaSamples;
+  scene.requestRender();
 }
 
 function useOsm(reason) {
@@ -122,7 +191,7 @@ function createViewer() {
   let baseLayer;
   if (hasToken) {
     Cesium.Ion.defaultAccessToken = CESIUM_ION_TOKEN;
-    baseLayer = Cesium.ImageryLayer.fromWorldImagery();
+    baseLayer = applyImageryLook(Cesium.ImageryLayer.fromWorldImagery(), VISUAL.satellite);
   } else {
     baseLayer = createOsmLayer();
   }
@@ -142,7 +211,12 @@ function createViewer() {
     homeButton: true,
     requestRenderMode: true,          // 바뀔 때만 다시 그림 (노트북 발표용)
     maximumRenderTimeChange: Infinity,
+    useBrowserRecommendedResolution: VISUAL.useBrowserRecommendedResolution,
+    msaaSamples: VISUAL.msaaSamples,
   });
+  applyQuality();
+  // 창 크기·확대 배율이 바뀌면(외부 모니터로 옮길 때 등) 배율 상한을 다시 계산
+  window.addEventListener('resize', applyQuality);
 
   if (!hasToken) {
     $('basemapNote').textContent = '배경 지도: © OpenStreetMap contributors (Cesium ion 토큰 미설정)';
@@ -244,7 +318,9 @@ async function loadBuildings() {
   } catch (e) {
     throw Object.assign(new Error(e && e.message ? e.message : String(e)), { path: DATA_PATHS.buildings });
   }
-  const fill = Cesium.Color.WHITE.withAlpha(0.35);
+  const B = VISUAL.building;
+  const fill = cssColor(B.color, B.alpha);
+  const edge = cssColor(B.outlineColor, B.outlineAlpha);
   const now = viewer.clock.currentTime;
   for (const ent of ds.entities.values) {
     if (!ent.polygon) continue;
@@ -254,8 +330,8 @@ async function loadBuildings() {
     ent.polygon.extrudedHeight = h;
     ent.polygon.material = fill;
     ent.polygon.outline = true;
-    ent.polygon.outlineColor = Cesium.Color.fromCssColorString('#3a4250');
-    ent.polygon.outlineWidth = 1;
+    ent.polygon.outlineColor = edge;
+    ent.polygon.outlineWidth = B.outlineWidth;
     if (!bldgEntities.has(bldgId)) bldgEntities.set(bldgId, []);
     bldgEntities.get(bldgId).push(ent);
   }
@@ -267,7 +343,9 @@ async function loadBuildings() {
 async function loadSurroundings() {
   try {
     const ds = await Cesium.GeoJsonDataSource.load(DATA_PATHS.surroundings, { clampToGround: false });
-    const fill = Cesium.Color.GRAY.withAlpha(0.2);
+    const S = VISUAL.surrounding;
+    const fill = cssColor(S.color, S.alpha);
+    const edge = cssColor(S.outlineColor, S.outlineAlpha);
     const now = viewer.clock.currentTime;
     for (const ent of ds.entities.values) {
       if (!ent.polygon) continue;
@@ -275,7 +353,7 @@ async function loadSurroundings() {
       ent.polygon.extrudedHeight = Number(ent.properties.height_m.getValue(now));
       ent.polygon.material = fill;
       ent.polygon.outline = true;
-      ent.polygon.outlineColor = Cesium.Color.GRAY.withAlpha(0.6);
+      ent.polygon.outlineColor = edge;
     }
     await viewer.dataSources.add(ds);
     viewer.scene.requestRender();
@@ -330,7 +408,9 @@ function loadUnits(geojson) {
   }
 
   points = viewer.scene.primitives.add(new Cesium.PointPrimitiveCollection());
-  const outline = Cesium.Color.fromCssColorString(POINT_STYLE.normal.outlineColor);
+  const P = VISUAL.point;
+  const sd = VISUAL.pointScaleByDistance;
+  const scaleByDistance = new Cesium.NearFarScalar(sd.near, sd.nearScale, sd.far, sd.farScale);
   for (const f of features) {
     const p = f.properties;
     const [lon, lat] = f.geometry.coordinates;
@@ -338,9 +418,10 @@ function loadUnits(geojson) {
     const pt = points.add({
       id: p.unit_id,
       position: Cesium.Cartesian3.fromDegrees(lon, lat, p.height_m),
-      pixelSize: POINT_STYLE.normal.pixelSize,
-      outlineColor: outline,
-      outlineWidth: POINT_STYLE.normal.outlineWidth,
+      pixelSize: P.pixelSize,
+      outlineColor: cssColor(P.outlineColor, P.outlineAlpha),
+      outlineWidth: P.outlineWidth,
+      scaleByDistance,
       color: irrColor(irrOf(p, state.mount), state.mount, new Cesium.Color()),
     });
     unitPoints.set(p.unit_id, pt);
@@ -366,10 +447,10 @@ function updateLegend() {
 }
 
 function styleSelected(pt, selected) {
-  const s = selected ? POINT_STYLE.selected : POINT_STYLE.normal;
+  const s = selected ? VISUAL.selectedPoint : VISUAL.point;
   pt.pixelSize = s.pixelSize;
   pt.outlineWidth = s.outlineWidth;
-  pt.outlineColor = Cesium.Color.fromCssColorString(s.outlineColor);
+  pt.outlineColor = cssColor(s.outlineColor, s.outlineAlpha);
 }
 
 function selectUnit(unitId) {
