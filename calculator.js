@@ -15,7 +15,7 @@
   const CONFIG = {
     pr: 0.82,                 // 시스템 효율(Performance Ratio) — 매뉴얼 기본값, 팀원 D 확인 전
     wonPerW: 2000,            // W당 설치비(원) — 매뉴얼 기본값, 팀원 D 확인 전
-    subsidyRate: 0.7,         // 지자체 보조금 비율 — 매뉴얼 기본값, 팀원 D 확인 전
+    subsidyRate: 0.85,        // 지자체 보조금 비율 — 85%로 변경 (2026-12-08, 이전 매뉴얼 기본값 0.7)
     lifetimeYears: 15,        // 수명(년) — 매뉴얼 기본값, 팀원 D 확인 전
     co2KgPerKwh: 0.4594,      // 전력 배출계수(kgCO₂/kWh) — 매뉴얼 기본값, 팀원 D 확인 전
     highVoltage: {            // 주택용 고압 — 매뉴얼 기본값, 팀원 D 확인 전
@@ -147,7 +147,7 @@
 
     // 비용·회수
     const totalCostKRW = capacityW * CONFIG.wonPerW;
-    // 원 단위 정수로 반올림 (1 − 0.7 = 0.30000000000000004 같은 이진 오차로 회수 기간이 1개월 밀리는 것 방지, 팀 승인 2026-12-04)
+    // 원 단위 정수로 반올림 (예: 1 − 0.7 = 0.30000000000000004 같은 이진 오차로 회수 기간이 1개월 밀리는 것 방지, 팀 승인 2026-12-04)
     const netCostKRW = Math.round(totalCostKRW * (1 - (applySubsidy ? CONFIG.subsidyRate : 0)));
 
     let paybackMonths = null;
@@ -186,7 +186,7 @@
 
   // ---------------------------------------------------------------
   // 7. selfTest — WEB_DEPLOY_GUIDE.md 6-2 기대값과 비교
-  //    (기준 조건: 400W, 월 400kWh, 주택용 고압, 90°, 보조금 적용)
+  //    (기준 조건: 400W, 월 400kWh, 주택용 고압, 90°, 보조금 85% 적용 — 2026-12-08 기대값 갱신)
   //    세대 월별 값은 data/imun_solar.geojson의 monthly_90을 그대로 옮긴 것.
   // ---------------------------------------------------------------
   const TEST_UNITS = {
@@ -212,13 +212,13 @@
     // 세대·가상 사례: [이름, 월별 일사량, 보조금, 기대값]
     const cases = [
       ['112-15F-L1', TEST_UNITS['112-15F-L1'], true,
-        { irr: 1096.6, gen: 359.7, avg: 6351, pb: '3년 2개월', profit: 903150, co2: 165.3, be: 230.6, viable: true }],
+        { irr: 1096.6, gen: 359.7, avg: 6351, pb: '1년 7개월', profit: 1023150, co2: 165.3, be: 115.2, viable: true }],
       ['107-1F-L1', TEST_UNITS['107-1F-L1'], true,
-        { irr: 602.3, gen: 197.5, avg: 3485, pb: '5년 9개월', profit: 387300, co2: 90.7, be: 230.6, viable: true }],
+        { irr: 602.3, gen: 197.5, avg: 3485, pb: '2년 11개월', profit: 507300, co2: 90.7, be: 115.2, viable: true }],
       ['107-1F-L1 자부담', TEST_UNITS['107-1F-L1'], false,
         { irr: 602.3, gen: 197.5, avg: 3485, pb: '19년 2개월', profit: -172700, co2: 90.7, be: 767.8, viable: false }],
       ['월 50 × 12', Array(12).fill(50), true,
-        { irr: 600, gen: 196.8, avg: 3472, pb: '5년 10개월', profit: 384900, co2: 90.4, be: 231.0, viable: true }],
+        { irr: 600, gen: 196.8, avg: 3472, pb: '2년 11개월', profit: 504900, co2: 90.4, be: 115.3, viable: true }],
     ];
 
     for (const [name, monthly, applySubsidy, e] of cases) {
