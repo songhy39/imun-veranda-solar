@@ -13,7 +13,7 @@
   // CONFIG — 단가·기본값. 확정되면 이 숫자만 고친다 (4-3).
   // ---------------------------------------------------------------
   const CONFIG = {
-    pr: 0.82,                 // 시스템 효율(Performance Ratio) — 매뉴얼 기본값, 팀원 D 확인 전
+    pr: 0.75,                 // 시스템 효율(Performance Ratio) — 0.75로 변경 (2026-12-10, 이전 매뉴얼 기본값 0.82)
     wonPerW: 2000,            // W당 설치비(원) — 매뉴얼 기본값, 팀원 D 확인 전
     subsidyRate: 0.85,        // 지자체 보조금 비율 — 85%로 변경 (2026-12-08, 이전 매뉴얼 기본값 0.7)
     lifetimeYears: 15,        // 수명(년) — 매뉴얼 기본값, 팀원 D 확인 전
@@ -186,7 +186,7 @@
 
   // ---------------------------------------------------------------
   // 7. selfTest — WEB_DEPLOY_GUIDE.md 6-2 기대값과 비교
-  //    (기준 조건: 400W, 월 400kWh, 주택용 고압, 90°, 보조금 85% 적용 — 2026-12-08 기대값 갱신)
+  //    (기준 조건: 400W, 월 400kWh, 주택용 고압, 90°, 보조금 85%, PR 0.75 — 2026-12-10 기대값 갱신)
   //    세대 월별 값은 data/imun_solar.geojson의 monthly_90을 그대로 옮긴 것.
   // ---------------------------------------------------------------
   const TEST_UNITS = {
@@ -212,13 +212,13 @@
     // 세대·가상 사례: [이름, 월별 일사량, 보조금, 기대값]
     const cases = [
       ['112-15F-L1', TEST_UNITS['112-15F-L1'], true,
-        { irr: 1096.6, gen: 359.7, avg: 6351, pb: '1년 7개월', profit: 1023150, co2: 165.3, be: 115.2, viable: true }],
+        { irr: 1096.6, gen: 329.0, avg: 5807, pb: '1년 9개월', profit: 925200, co2: 151.1, be: 125.9, viable: true }],
       ['107-1F-L1', TEST_UNITS['107-1F-L1'], true,
-        { irr: 602.3, gen: 197.5, avg: 3485, pb: '2년 11개월', profit: 507300, co2: 90.7, be: 115.2, viable: true }],
+        { irr: 602.3, gen: 180.7, avg: 3187, pb: '3년 2개월', profit: 453600, co2: 83.0, be: 125.9, viable: true }],
       ['107-1F-L1 자부담', TEST_UNITS['107-1F-L1'], false,
-        { irr: 602.3, gen: 197.5, avg: 3485, pb: '19년 2개월', profit: -172700, co2: 90.7, be: 767.8, viable: false }],
+        { irr: 602.3, gen: 180.7, avg: 3187, pb: '21년 0개월', profit: -226400, co2: 83.0, be: 839.5, viable: false }],
       ['월 50 × 12', Array(12).fill(50), true,
-        { irr: 600, gen: 196.8, avg: 3472, pb: '2년 11개월', profit: 504900, co2: 90.4, be: 115.3, viable: true }],
+        { irr: 600, gen: 180.0, avg: 3180, pb: '3년 2개월', profit: 452400, co2: 82.7, be: 126.1, viable: true }],
     ];
 
     for (const [name, monthly, applySubsidy, e] of cases) {
