@@ -68,20 +68,49 @@
           <p id="mountBadge" class="badge badge-warn" hidden>참고용 추정치 · 90° 음영·천공률을 그대로 쓴 값</p>
         </fieldset>
 
+        <fieldset class="field">
+          <legend>패널 크기</legend>
+          <p class="hint" style="margin:0 0 6px">기본값: 대전시 미니태양광 보급 제품 355 W (1,740 × 1,030 mm)</p>
+          <div class="num-row">
+            <label class="num-input"><span>가로</span><input type="number" id="panelW" min="0.3" max="3" step="0.01" value="1.74"><em>m</em></label>
+            <span class="num-x" aria-hidden="true">×</span>
+            <label class="num-input"><span>세로</span><input type="number" id="panelH" min="0.3" max="3" step="0.01" value="1.03"><em>m</em></label>
+          </div>
+          <p class="hint">패널 면적 A = <b id="areaOut">1.79</b> m²</p>
+        </fieldset>
+
         <div class="field">
-          <label for="capacity" class="range-label">
-            <span>패널 용량</span><output id="capacityOut" for="capacity">400 W</output>
-          </label>
-          <input type="range" id="capacity" min="300" max="1000" step="50" value="400">
-          <div class="range-ends"><span>300W</span><span>1,000W</span></div>
+          <label for="efficiency" class="range-label"><span>모듈효율</span></label>
+          <div class="num-row">
+            <label class="num-input num-wide"><input type="number" id="efficiency" min="5" max="30" step="0.1" value="19.8"><em>%</em></label>
+          </div>
+          <p class="hint">단결정 23~24% · 다결정 17~18% · 환산 정격용량 <b id="capacityOut">355</b> W</p>
+
+          <details class="eff-helper" id="effHelper">
+            <summary>💡 효율을 모르시면 이렇게 계산할 수도 있어요!</summary>
+            <div class="eff-body">
+              <p class="eff-formula">효율 = 정격출력(W) ÷ (패널 면적(m²) × 1,000 W/m²)</p>
+              <label class="num-input num-wide">
+                <span>정격출력</span><input type="number" id="ratedW" min="50" max="1000" step="5" value="355"><em>W</em>
+              </label>
+              <p class="eff-calc" id="effCalc">355 ÷ (1.79 × 1,000) = <b>19.8%</b></p>
+              <p class="hint">정격출력(Pmax)은 패널 뒷면 라벨이나 제품 사양서에 적혀 있어요. 1,000 W/m²는 정격출력을 잴 때 쓰는 표준 햇빛 세기입니다.</p>
+              <button type="button" class="btn-apply" id="effApply">이 효율 적용하기</button>
+            </div>
+          </details>
         </div>
 
         <div class="field">
           <label for="usage" class="range-label">
-            <span>월평균 전기사용량</span><output id="usageOut" for="usage">400 kWh</output>
+            <span>월평균 전기사용량</span><output id="usageOut" for="usage">158 kWh</output>
           </label>
-          <input type="range" id="usage" min="150" max="800" step="10" value="400">
-          <div class="range-ends"><span>150kWh</span><span>800kWh</span></div>
+          <input type="range" id="usage" min="50" max="800" step="1" value="158">
+          <div class="range-ends"><span>50kWh</span><span>800kWh</span></div>
+          <div class="num-row" style="margin-top:6px">
+            <label class="num-input num-wide"><span>직접 입력</span><input type="number" id="usageNum" min="50" max="800" step="1" value="158"><em>kWh</em></label>
+          </div>
+          <p class="hint">기본값 158 kWh: 대전·세종·충남 가구당 월평균 사용량 (한국전력공사, 2025)<br>
+          우리 집 사용량은 <b>관리비 고지서</b>의 세대 전기 사용량(kWh), 아파트 앱·월패드, 또는 한전과 직접 계약한 집이면 <b>한전ON</b>에서 확인할 수 있어요.</p>
         </div>
 
         <fieldset class="field">
@@ -92,12 +121,27 @@
           </div>
         </fieldset>
 
-        <fieldset class="field">
-          <legend>보조금</legend>
-          <div class="segmented">
-            <label><input type="radio" name="subsidy" value="yes" checked><span>지자체 보조금 적용</span></label>
-            <label><input type="radio" name="subsidy" value="no"><span>전액 자부담</span></label>
+        <div class="field">
+          <label for="totalCost" class="range-label"><span>총 설치비 (견적 금액)</span></label>
+          <div class="num-row">
+            <label class="num-input num-wide"><input type="number" id="totalCost" min="0" max="10000000" step="1000"><em>원</em></label>
           </div>
+          <p class="hint" id="costHint">자동 계산: 정격용량 × 2,000원/W · 견적을 받았다면 그 금액을 입력하세요</p>
+          <button type="button" class="btn-link" id="costReset" hidden>자동 계산으로 되돌리기</button>
+        </div>
+
+        <fieldset class="field">
+          <legend>지자체 보조금</legend>
+          <div class="segmented">
+            <label><input type="radio" name="subsidyMode" value="rate" checked><span>비율 (%)</span></label>
+            <label><input type="radio" name="subsidyMode" value="amount"><span>금액 (원)</span></label>
+          </div>
+          <div class="num-row" style="margin-top:8px">
+            <label class="num-input num-wide" id="subsidyRateWrap"><input type="number" id="subsidyRate" min="0" max="100" step="1" value="85"><em>%</em></label>
+            <label class="num-input num-wide" id="subsidyAmtWrap" hidden><input type="number" id="subsidyAmt" min="0" max="10000000" step="1000" value="0"><em>원</em></label>
+          </div>
+          <p class="hint">보조금이 없으면 0을 입력하세요 · 우리 지자체 보조금은 시·구청 공고에서 확인할 수 있어요</p>
+          <p class="cost-sum" id="costSum">–</p>
         </fieldset>
       </section>
 
@@ -169,13 +213,20 @@
           <p class="small-stats">
             15년 순이익 <b id="sProfit">–</b> · CO₂ 감축량 <b id="sCo2">–</b> kg/년
           </p>
+
+          <div class="formula-box">
+            <div class="formula-title">발전량은 이렇게 계산했어요</div>
+            <p class="formula-main">발전량 = H × A × 모듈효율 × 0.913</p>
+            <p class="formula-sub" id="formulaCalc">–</p>
+            <p class="hint">H: 패널 1 m²당 연간 일사량 · A: 패널 면적 · 0.913: 인버터 등 기타 손실 (서울시 햇빛지도 산정 방식)</p>
+          </div>
         </section>
       </div>
     </aside>
   </main>
 
   <footer class="site-footer">
-    <p>분석 방법: Braun(2019), Liu 외(2025), Lee 외(2025) · 기상: KIER 대전 표준기상년(측정 TMY) · 일사량은 연간 유효 일사량(kWh/m²/년)</p>
+    <p>분석 방법: Braun(2019), Liu 외(2025), Lee 외(2025) · 기상: KIER 대전 표준기상년(측정 TMY) · 일사량은 연간 유효 일사량(kWh/m²/년) · 발전량: H × 패널 면적 × 모듈효율 × 0.913 (서울시 햇빛지도 산정 방식 역산)</p>
     <p>요금·설치비·보조금은 실습 기본값이며 실제와 다를 수 있음</p>
   </footer>
 
