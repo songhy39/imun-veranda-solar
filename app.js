@@ -8,7 +8,7 @@
  * ===================================================================== */
 
 // Cesium ion 토큰 — 직접 넣으세요 (가이드 3-1). 비워 두면 OpenStreetMap 지도로 표시됩니다.
-const CESIUM_ION_TOKEN = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJub25jZSI6IlZUMjZxRUlZSlJuNTRqNHEiLCJqdGkiOiI0Yzk3Yjk1NS01MzY1LTQ3N2QtYmExMy04N2ZhZmZmMzNiMjQiLCJpZCI6NTQyOTIyLCJzdWIiOiJzb25naGF5dW4iLCJpc3MiOiJodHRwczovL2FwaS5jZXNpdW0uY29tIiwiYXVkIjoic29sYXIgcHJvamVjdCIsImlhdCI6MTc5NjM5ODY2NH0.NOfOjTUgmZwueGHPWkVYzMhPVS0mvUVSTa78TjlkR8A';
+const CESIUM_ION_TOKEN = 'YOUR_TOKEN_HERE';
 
 const DATA_PATHS = {
   units: 'data/imun_solar.geojson',
@@ -73,10 +73,16 @@ const MONTH_LABELS = ['1월', '2월', '3월', '4월', '5월', '6월', '7월', '8
 // ---------------------------------------------------------------------
 const state = {
   mount: '90',              // '90' | '65'
-  capacityW: 400,
-  monthlyUsageKwh: 400,
+  panelW: 1.74,             // 패널 가로(m)
+  panelH: 1.03,             // 패널 세로(m)
+  efficiencyPct: 19.8,        // 모듈효율(%)
+  ratedW: 355,              // 효율 계산 도우미용 정격출력(W)
+  monthlyUsageKwh: 158,
   isHighVoltage: true,
-  applySubsidy: true,
+  totalCostKRW: null,       // null = 자동(정격용량 × 2,000원/W), 숫자 = 사용자가 입력한 견적
+  subsidyMode: 'rate',      // 'rate' | 'amount'
+  subsidyRatePct: 85,
+  subsidyKRW: 0,
   selectedId: null,
 };
 
@@ -92,6 +98,7 @@ let genChart = null;
 
 const $ = (id) => document.getElementById(id);
 const fmtInt = (n) => Math.round(n).toLocaleString('ko-KR');
+const fmt2 = (n) => Number(n).toLocaleString('ko-KR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const fmt1 = (n) => Number(n).toLocaleString('ko-KR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 
 // ---------------------------------------------------------------------
@@ -523,10 +530,14 @@ function renderResults() {
 
   const r = SolarCalculator.calculate({
     monthlyIrradiance: monthlyOf(props, state.mount),
-    capacityW: state.capacityW,
+    panelAreaM2: panelArea(),
+    efficiency: state.efficiencyPct / 100,
     monthlyUsageKwh: state.monthlyUsageKwh,
     isHighVoltage: state.isHighVoltage,
-    applySubsidy: state.applySubsidy,
+    totalCostKRW: state.totalCostKRW,
+    subsidyMode: state.subsidyMode,
+    subsidyRate: state.subsidyRatePct / 100,
+    subsidyKRW: state.subsidyKRW,
   });
 
   // KPI
@@ -570,6 +581,10 @@ function renderResults() {
   // 작은 글씨
   $('sProfit').textContent = `${fmtInt(r.netProfit15Yr)}원`;
   $('sCo2').textContent = fmt1(r.co2ReductionKg);
+
+  // 발전량 식에 실제 숫자 대입해서 보여주기
+  $('formulaCalc').textContent =
+    `${fmt1(r.annualIrradiance)} × ${fmt2(r.panelAreaM2)} × ${fmt1(r.efficiency * 100)}% × 0.913 ≈ ${fmt1(r.annualGenKwh)} kWh/년`;
 
   // 콘솔 검수용
   window.imunApp.lastResult = r;
@@ -621,19 +636,110 @@ function createChart(data) {
 // ---------------------------------------------------------------------
 // 7. 컨트롤
 // ---------------------------------------------------------------------
-function setupControls() {
-  const capacity = $('capacity');
-  const usage = $('usage');
+function panelArea() {
+  return state.panelW * state.panelH;
+}
 
-  capacity.addEventListener('input', () => {
-    state.capacityW = Number(capacity.value);
-    $('capacityOut').textContent = `${fmtInt(state.capacityW)} W`;
+// 입력값이 범위를 벗어나거나 비어 있으면 직전 값을 유지
+function readNum(el, min, max) {
+  const v = Number(el.value);
+  return Number.isFinite(v) && v >= min && v <= max ? v : null;
+}
+
+// 패널 면적·환산 용량·효율 계산 도우미 표시 갱신
+function renderPanelInfo() {
+  const area = panelArea();
+  const eff = state.efficiencyPct / 100;
+  $('areaOut').textContent = fmt2(area);
+  $('capacityOut').textContent = fmtInt(SolarCalculator.calcCapacityW(area, eff));
+
+  const calcEff = SolarCalculator.calcEfficiency(state.ratedW, area);
+  const effCalc = $('effCalc');
+  const apply = $('effApply');
+  if (calcEff === null || calcEff >= 1) {
+    effCalc.innerHTML = '정격출력과 패널 크기를 확인해 주세요.';
+    apply.disabled = true;
+  } else {
+    effCalc.innerHTML =
+      `${fmtInt(state.ratedW)} ÷ (${fmt2(area)} × 1,000) = <b>${fmt1(calcEff * 100)}%</b>`;
+    apply.disabled = false;
+  }
+}
+
+// 총 설치비 − 보조금 = 자부담 표시 (세대 선택 전에도 보이도록 계산기를 직접 호출)
+function renderCostInfo() {
+  const area = panelArea();
+  const eff = state.efficiencyPct / 100;
+  const autoCost = Math.round(SolarCalculator.calcCapacityW(area, eff) * SolarCalculator.CONFIG.wonPerW);
+  const total = state.totalCostKRW === null ? autoCost : Math.round(state.totalCostKRW);
+  const totalInput = $('totalCost');
+  if (state.totalCostKRW === null) totalInput.value = autoCost;
+  $('costReset').hidden = state.totalCostKRW === null;
+  $('costHint').textContent = state.totalCostKRW === null
+    ? '자동 계산: 정격용량 × 2,000원/W · 견적을 받았다면 그 금액을 입력하세요'
+    : '직접 입력한 견적 금액을 사용 중';
+
+  let subsidy = state.subsidyMode === 'amount'
+    ? state.subsidyKRW
+    : total * Math.min(Math.max(state.subsidyRatePct, 0), 100) / 100;
+  subsidy = Math.min(Math.round(subsidy), total);
+  $('costSum').innerHTML =
+    `총 설치비 ${fmtInt(total)}원 − 보조금 ${fmtInt(subsidy)}원 = 자부담 <b>${fmtInt(total - subsidy)}원</b>`;
+}
+
+function setupControls() {
+  const usage = $('usage');
+  const panelW = $('panelW');
+  const panelH = $('panelH');
+  const efficiency = $('efficiency');
+  const ratedW = $('ratedW');
+
+  const onPanelChange = () => {
+    const w = readNum(panelW, 0.3, 3);
+    const h = readNum(panelH, 0.3, 3);
+    const e = readNum(efficiency, 5, 30);
+    if (w !== null) state.panelW = w;
+    if (h !== null) state.panelH = h;
+    if (e !== null) state.efficiencyPct = e;
+    renderPanelInfo();
+    renderCostInfo();
+    renderResults();
+  };
+  for (const el of [panelW, panelH, efficiency]) el.addEventListener('input', onPanelChange);
+
+  ratedW.addEventListener('input', () => {
+    const v = readNum(ratedW, 50, 1000);
+    if (v !== null) state.ratedW = v;
+    renderPanelInfo();
+  });
+
+  $('effApply').addEventListener('click', () => {
+    const calcEff = SolarCalculator.calcEfficiency(state.ratedW, panelArea());
+    if (calcEff === null || calcEff >= 1) return;
+    state.efficiencyPct = Math.round(calcEff * 1000) / 10;   // 소수 1자리 %
+    efficiency.value = state.efficiencyPct;
+    efficiency.classList.add('flash');
+    setTimeout(() => efficiency.classList.remove('flash'), 700);
+    renderPanelInfo();
+    renderCostInfo();
     renderResults();
   });
-  usage.addEventListener('input', () => {
-    state.monthlyUsageKwh = Number(usage.value);
-    $('usageOut').textContent = `${fmtInt(state.monthlyUsageKwh)} kWh`;
+
+  renderPanelInfo();
+
+  // 월평균 사용량: 슬라이더와 숫자 입력칸을 서로 맞춤
+  const usageNum = $('usageNum');
+  const setUsage = (v) => {
+    state.monthlyUsageKwh = v;
+    usage.value = v;
+    usageNum.value = v;
+    $('usageOut').textContent = `${fmtInt(v)} kWh`;
     renderResults();
+  };
+  usage.addEventListener('input', () => setUsage(Number(usage.value)));
+  usageNum.addEventListener('input', () => {
+    const v = readNum(usageNum, 50, 800);
+    if (v !== null) setUsage(v);
   });
 
   for (const el of document.querySelectorAll('input[name="mount"]')) {
@@ -650,12 +756,47 @@ function setupControls() {
       renderResults();
     });
   }
-  for (const el of document.querySelectorAll('input[name="subsidy"]')) {
+  // 총 설치비: 사용자가 입력하면 그 값, 비우면 자동 계산
+  const totalCost = $('totalCost');
+  totalCost.addEventListener('input', () => {
+    if (totalCost.value === '') { state.totalCostKRW = null; }
+    else {
+      const v = readNum(totalCost, 0, 10000000);
+      if (v === null) return;
+      state.totalCostKRW = v;
+    }
+    renderCostInfo();
+    renderResults();
+  });
+  $('costReset').addEventListener('click', () => {
+    state.totalCostKRW = null;
+    renderCostInfo();
+    renderResults();
+  });
+
+  // 지자체 보조금: 비율 또는 금액
+  for (const el of document.querySelectorAll('input[name="subsidyMode"]')) {
     el.addEventListener('change', () => {
-      state.applySubsidy = el.value === 'yes';
+      state.subsidyMode = el.value;
+      $('subsidyRateWrap').hidden = state.subsidyMode !== 'rate';
+      $('subsidyAmtWrap').hidden = state.subsidyMode !== 'amount';
+      renderCostInfo();
       renderResults();
     });
   }
+  $('subsidyRate').addEventListener('input', () => {
+    const v = readNum($('subsidyRate'), 0, 100);
+    if (v !== null) state.subsidyRatePct = v;
+    renderCostInfo();
+    renderResults();
+  });
+  $('subsidyAmt').addEventListener('input', () => {
+    const v = readNum($('subsidyAmt'), 0, 10000000);
+    if (v !== null) state.subsidyKRW = v;
+    renderCostInfo();
+    renderResults();
+  });
+  renderCostInfo();
 }
 
 // ---------------------------------------------------------------------

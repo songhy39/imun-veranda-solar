@@ -350,3 +350,45 @@ input[type="range"] { width: 100%; accent-color: var(--accent); cursor: pointer;
   .bldg-select, .legend { padding: 6px 9px; }
   .legend-title .legend-unit { display: block; margin-left: 0; }
 }
+
+/* ---- 패널 크기·효율 입력 (2026-12-18) ---- */
+.num-row { display: flex; align-items: center; gap: 8px; }
+.num-input { display: flex; align-items: center; gap: 6px; flex: 1; font-size: 13px; color: var(--text-2); }
+.num-input span { white-space: nowrap; }
+.num-input input {
+  width: 100%; min-width: 0; padding: 6px 8px; font: inherit; font-size: 15px; color: var(--text);
+  border: 1px solid var(--border); border-radius: 6px; background: #fff; font-variant-numeric: tabular-nums;
+}
+.num-input input:focus { outline: 2px solid var(--accent); outline-offset: -1px; border-color: transparent; }
+.num-input em { font-style: normal; color: var(--text-2); }
+.num-wide { max-width: 180px; }
+.num-x { color: var(--text-2); }
+.hint { margin: 6px 0 0; font-size: 12px; color: var(--text-2); line-height: 1.5; }
+.hint b { color: var(--text); font-variant-numeric: tabular-nums; }
+input.flash { animation: flash 0.7s ease; }
+@keyframes flash { 0% { background: #fff3bf; } 100% { background: #fff; } }
+
+.eff-helper { margin-top: 10px; border: 1px dashed var(--border); border-radius: 8px; background: #fffaf0; }
+.eff-helper summary { cursor: pointer; padding: 8px 10px; font-size: 13px; font-weight: 600; color: var(--text); list-style: none; }
+.eff-helper summary::-webkit-details-marker { display: none; }
+.eff-helper summary::after { content: ' ▾'; color: var(--text-2); }
+.eff-helper[open] summary::after { content: ' ▴'; }
+.eff-body { padding: 0 10px 10px; display: flex; flex-direction: column; gap: 8px; }
+.eff-formula { margin: 0; font-size: 12px; color: var(--text-2); }
+.eff-calc { margin: 0; font-size: 14px; font-variant-numeric: tabular-nums; }
+.eff-calc b { color: var(--accent); font-size: 16px; }
+.btn-apply {
+  align-self: flex-start; padding: 6px 12px; font: inherit; font-size: 13px; font-weight: 600;
+  color: #fff; background: var(--accent); border: 0; border-radius: 6px; cursor: pointer;
+}
+.btn-apply:disabled { opacity: 0.4; cursor: not-allowed; }
+
+.formula-box { margin-top: 12px; padding: 10px 12px; border-radius: 8px; background: #f6f7f9; }
+.formula-title { font-size: 13px; font-weight: 600; color: var(--text-2); }
+.formula-main { margin: 4px 0 2px; font-size: 15px; font-weight: 700; color: var(--text); }
+.formula-sub { margin: 0; font-size: 13px; color: var(--text); font-variant-numeric: tabular-nums; }
+
+/* ---- 설치비·보조금 입력 (2026-12-18) ---- */
+.btn-link { margin-top: 4px; padding: 0; font: inherit; font-size: 12px; color: var(--accent); background: none; border: 0; cursor: pointer; text-decoration: underline; }
+.cost-sum { margin: 8px 0 0; padding: 8px 10px; font-size: 13px; border-radius: 6px; background: #f6f7f9; color: var(--text); font-variant-numeric: tabular-nums; }
+.cost-sum b { color: var(--accent); }
