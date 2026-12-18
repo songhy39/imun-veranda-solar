@@ -79,7 +79,7 @@ const state = {
   ratedW: 355,              // 효율 계산 도우미용 정격출력(W)
   monthlyUsageKwh: 158,
   isHighVoltage: true,
-  totalCostKRW: null,       // null = 자동(정격용량 × 2,000원/W), 숫자 = 사용자가 입력한 견적
+  totalCostKRW: null,       // null = 자동(정격용량 × 2,265원/W), 숫자 = 사용자가 입력한 견적
   subsidyMode: 'rate',      // 'rate' | 'amount'
   subsidyRatePct: 85,
   subsidyKRW: 0,
@@ -676,7 +676,7 @@ function renderCostInfo() {
   if (state.totalCostKRW === null) totalInput.value = autoCost;
   $('costReset').hidden = state.totalCostKRW === null;
   $('costHint').textContent = state.totalCostKRW === null
-    ? '자동 계산: 정격용량 × 2,000원/W · 견적을 받았다면 그 금액을 입력하세요'
+    ? '자동 계산: 정격용량 × 2,265원/W · 견적을 받았다면 그 금액을 입력하세요'
     : '직접 입력한 견적 금액을 사용 중';
 
   let subsidy = state.subsidyMode === 'amount'
